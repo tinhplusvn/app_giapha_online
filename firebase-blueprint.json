@@ -1,0 +1,140 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user profile and notification preferences.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID matching document ID." },
+        "displayName": { "type": "string", "description": "Display name shown in the family clan." },
+        "email": { "type": "string", "description": "Optional Google account email." },
+        "activeClanId": { "type": "string", "description": "Currently selected family clan ID." },
+        "reminderDaysBefore": { "type": "integer", "description": "Days before anniversary to notify (0, 1, 3, or 7)." },
+        "notificationsEnabled": { "type": "boolean", "description": "Whether death anniversary notifications are enabled." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp when created." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp when updated." }
+      },
+      "required": ["userId", "displayName", "reminderDaysBefore", "notificationsEnabled", "createdAt", "updatedAt"]
+    },
+    "ClanInvite": {
+      "title": "ClanInvite",
+      "description": "Invite code lookup mapping a 6-char uppercase code to a clan ID.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "description": "UID of clan creator." },
+        "clanId": { "type": "string", "description": "Target clan document ID." },
+        "clanName": { "type": "string", "description": "Clan display name shown before joining." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp when created." }
+      },
+      "required": ["ownerId", "clanId", "clanName", "createdAt"]
+    },
+    "Clan": {
+      "title": "Clan",
+      "description": "Shared family genealogy workspace.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "description": "UID of clan owner (Truong toc)." },
+        "name": { "type": "string", "description": "Family clan name, e.g., Ho Nguyen Duc." },
+        "origin": { "type": "string", "description": "Ancestral hometown or origin." },
+        "motto": { "type": "string", "description": "Family motto or heritage note." },
+        "inviteCode": { "type": "string", "description": "6-character uppercase invite code." },
+        "memberUids": { "type": "array", "description": "Bounded list (<=100) of connected member UIDs." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp when created." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp when updated." }
+      },
+      "required": ["ownerId", "name", "inviteCode", "memberUids", "createdAt", "updatedAt"]
+    },
+    "ClanMember": {
+      "title": "ClanMember",
+      "description": "Connected Google user belonging to a family clan.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID." },
+        "clanId": { "type": "string", "description": "Parent clan ID." },
+        "displayName": { "type": "string", "description": "Member display name." },
+        "role": { "type": "string", "enum": ["OWNER", "MEMBER"], "description": "Role in clan." },
+        "phone": { "type": "string", "description": "Optional phone number for family contact." },
+        "relationNote": { "type": "string", "description": "Optional relation note (e.g., Doi 3 - Chi thu)." },
+        "inviteCode": { "type": "string", "description": "Verified clan invite code." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp when joined." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp when updated." }
+      },
+      "required": ["userId", "clanId", "displayName", "role", "inviteCode", "createdAt", "updatedAt"]
+    },
+    "FamilyPerson": {
+      "title": "FamilyPerson",
+      "description": "A person node in the genealogy family tree.",
+      "type": "object",
+      "properties": {
+        "clanId": { "type": "string", "description": "Parent clan ID." },
+        "fullName": { "type": "string", "description": "Full Vietnamese name." },
+        "roleLabel": { "type": "string", "description": "Optional title like Thuy to, Truong toc." },
+        "generation": { "type": "integer", "description": "Generation number starting at 1." },
+        "gender": { "type": "string", "enum": ["MALE", "FEMALE"], "description": "Gender." },
+        "lifeStatus": { "type": "string", "enum": ["LIVING", "DECEASED"], "description": "Living or deceased status." },
+        "fatherId": { "type": "string", "description": "Optional document ID of father." },
+        "motherId": { "type": "string", "description": "Optional document ID of mother." },
+        "spouseId": { "type": "string", "description": "Optional document ID of spouse." },
+        "birthYear": { "type": "integer", "description": "Optional solar birth year." },
+        "birthDateText": { "type": "string", "description": "Optional birth date text." },
+        "deathYear": { "type": "integer", "description": "Optional solar death year." },
+        "deathDateSolar": { "type": "string", "description": "Optional solar death date text." },
+        "deathLunarDay": { "type": "integer", "description": "Lunar anniversary day (1..30)." },
+        "deathLunarMonth": { "type": "integer", "description": "Lunar anniversary month (1..12)." },
+        "hometown": { "type": "string", "description": "Optional hometown." },
+        "branch": { "type": "string", "description": "Optional clan branch." },
+        "phone": { "type": "string", "description": "Optional contact phone." },
+        "bio": { "type": "string", "description": "Optional biography or ancestral note." },
+        "reminderEnabled": { "type": "boolean", "description": "Whether death anniversary reminder is active." },
+        "createdByUid": { "type": "string", "description": "UID of user who added this record." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp when created." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp when updated." }
+      },
+      "required": ["clanId", "fullName", "generation", "gender", "lifeStatus", "createdByUid", "createdAt", "updatedAt"]
+    },
+    "ClanPost": {
+      "title": "ClanPost",
+      "description": "Family bulletin post connecting clan members.",
+      "type": "object",
+      "properties": {
+        "clanId": { "type": "string", "description": "Parent clan ID." },
+        "authorId": { "type": "string", "description": "UID of author." },
+        "authorName": { "type": "string", "description": "Display name of author." },
+        "category": { "type": "string", "enum": ["ANNOUNCEMENT", "ANNIVERSARY", "STORY", "EVENT"], "description": "Post category." },
+        "title": { "type": "string", "description": "Optional short title." },
+        "content": { "type": "string", "description": "Post content message." },
+        "eventDateText": { "type": "string", "description": "Optional event date text." },
+        "likedByUids": { "type": "array", "description": "Bounded list (<=100) of UIDs who liked." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp when created." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp when updated." }
+      },
+      "required": ["clanId", "authorId", "authorName", "category", "content", "likedByUids", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user settings and active clan reference."
+    },
+    "/clanInvites/{inviteCode}": {
+      "schema": { "$ref": "#/entities/ClanInvite" },
+      "description": "Exact-code invite lookup documents (get only, no list)."
+    },
+    "/clans/{clanId}": {
+      "schema": { "$ref": "#/entities/Clan" },
+      "description": "Shared family clan workspaces scoped to memberUids."
+    },
+    "/clans/{clanId}/members/{memberUid}": {
+      "schema": { "$ref": "#/entities/ClanMember" },
+      "description": "Connected user accounts inside a family clan."
+    },
+    "/clans/{clanId}/people/{personId}": {
+      "schema": { "$ref": "#/entities/FamilyPerson" },
+      "description": "Family tree person records belonging to a clan."
+    },
+    "/clans/{clanId}/posts/{postId}": {
+      "schema": { "$ref": "#/entities/ClanPost" },
+      "description": "Family bulletin board and messages connecting members."
+    }
+  }
+}

@@ -1,0 +1,324 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidInviteCode(code) {
+      return code is string && code.matches('^[A-Z0-9]{6}$');
+    }
+
+    function isOptString(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isOptInt(data, field, minVal, maxVal) {
+      return !(field in data) || (data[field] is int && data[field] >= minVal && data[field] <= maxVal);
+    }
+
+    function isServerTimeBound(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isClanMember(clanId) {
+      return isSignedIn() &&
+        exists(/databases/$(database)/documents/clans/$(clanId)) &&
+        request.auth.uid in get(/databases/$(database)/documents/clans/$(clanId)).data.memberUids;
+    }
+
+    function isClanOwner(clanId) {
+      return isSignedIn() &&
+        exists(/databases/$(database)/documents/clans/$(clanId)) &&
+        get(/databases/$(database)/documents/clans/$(clanId)).data.ownerId == request.auth.uid;
+    }
+
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100 &&
+        isOptString(data, 'email', 160) &&
+        isOptString(data, 'activeClanId', 128) &&
+        data.reminderDaysBefore is int && data.reminderDaysBefore in [0, 1, 3, 7] &&
+        data.notificationsEnabled is bool &&
+        isServerTimeBound(data.createdAt) &&
+        isServerTimeBound(data.updatedAt);
+    }
+
+    function isValidClanInvite(data) {
+      return data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 &&
+        isValidId(data.clanId) &&
+        data.clanName is string && data.clanName.size() >= 1 && data.clanName.size() <= 100 &&
+        isServerTimeBound(data.createdAt);
+    }
+
+    function isValidClan(data) {
+      return data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 100 &&
+        isOptString(data, 'origin', 160) &&
+        isOptString(data, 'motto', 240) &&
+        isValidInviteCode(data.inviteCode) &&
+        data.memberUids is list && data.memberUids.size() >= 1 && data.memberUids.size() <= 100 &&
+        data.ownerId in data.memberUids &&
+        (data.memberUids.size() == 0 || data.memberUids[0] is string) &&
+        isServerTimeBound(data.createdAt) &&
+        isServerTimeBound(data.updatedAt);
+    }
+
+    function isValidClanMember(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        isValidId(data.clanId) &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100 &&
+        data.role is string && data.role in ['OWNER', 'MEMBER'] &&
+        isOptString(data, 'phone', 30) &&
+        isOptString(data, 'relationNote', 120) &&
+        isValidInviteCode(data.inviteCode) &&
+        isServerTimeBound(data.createdAt) &&
+        isServerTimeBound(data.updatedAt);
+    }
+
+    function isValidPerson(data) {
+      return isValidId(data.clanId) &&
+        data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 120 &&
+        isOptString(data, 'roleLabel', 60) &&
+        data.generation is int && data.generation >= 1 && data.generation <= 30 &&
+        data.gender is string && data.gender in ['MALE', 'FEMALE'] &&
+        data.lifeStatus is string && data.lifeStatus in ['LIVING', 'DECEASED'] &&
+        isOptString(data, 'fatherId', 128) &&
+        isOptString(data, 'motherId', 128) &&
+        isOptString(data, 'spouseId', 128) &&
+        isOptInt(data, 'birthYear', 1000, 2100) &&
+        isOptString(data, 'birthDateText', 30) &&
+        isOptInt(data, 'deathYear', 1000, 2100) &&
+        isOptString(data, 'deathDateSolar', 30) &&
+        isOptInt(data, 'deathLunarDay', 1, 30) &&
+        isOptInt(data, 'deathLunarMonth', 1, 12) &&
+        isOptString(data, 'hometown', 160) &&
+        isOptString(data, 'branch', 80) &&
+        isOptString(data, 'phone', 30) &&
+        isOptString(data, 'bio', 1000) &&
+        (!('reminderEnabled' in data) || data.reminderEnabled is bool) &&
+        data.createdByUid is string && data.createdByUid.size() >= 1 && data.createdByUid.size() <= 128 &&
+        isServerTimeBound(data.createdAt) &&
+        isServerTimeBound(data.updatedAt);
+    }
+
+    function isValidPost(data) {
+      return isValidId(data.clanId) &&
+        data.authorId is string && data.authorId.size() >= 1 && data.authorId.size() <= 128 &&
+        data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 100 &&
+        data.category is string && data.category in ['ANNOUNCEMENT', 'ANNIVERSARY', 'STORY', 'EVENT'] &&
+        isOptString(data, 'title', 120) &&
+        data.content is string && data.content.size() >= 1 && data.content.size() <= 1500 &&
+        isOptString(data, 'eventDateText', 80) &&
+        data.likedByUids is list && data.likedByUids.size() <= 100 &&
+        (data.likedByUids.size() == 0 || data.likedByUids[0] is string) &&
+        isServerTimeBound(data.createdAt) &&
+        isServerTimeBound(data.updatedAt);
+    }
+
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+      allow list: if false;
+
+      allow create: if isSignedIn() &&
+        isValidId(userId) &&
+        request.auth.uid == userId &&
+        incoming().keys().hasAll(['userId', 'displayName', 'reminderDaysBefore', 'notificationsEnabled', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'displayName', 'email', 'activeClanId', 'reminderDaysBefore', 'notificationsEnabled', 'createdAt', 'updatedAt']) &&
+        isValidUserProfile(incoming());
+
+      allow update: if isSignedIn() &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming()) &&
+        request.auth.uid == userId &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'activeClanId', 'reminderDaysBefore', 'notificationsEnabled', 'updatedAt']);
+
+      allow delete: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+    }
+
+    match /clanInvites/{inviteCode} {
+      allow get: if isSignedIn() && isValidInviteCode(inviteCode);
+      allow list: if false;
+
+      allow create: if isSignedIn() &&
+        isValidInviteCode(inviteCode) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().keys().hasAll(['ownerId', 'clanId', 'clanName', 'createdAt']) &&
+        incoming().keys().hasOnly(['ownerId', 'clanId', 'clanName', 'createdAt']) &&
+        isValidClanInvite(incoming());
+
+      allow update: if false;
+      allow delete: if isSignedIn() && isValidInviteCode(inviteCode) && existing().ownerId == request.auth.uid;
+    }
+
+    match /clans/{clanId} {
+      allow get: if isSignedIn() && isValidId(clanId) && request.auth.uid in existing().memberUids;
+      allow list: if isSignedIn() && request.auth.uid in resource.data.memberUids;
+
+      allow create: if isSignedIn() &&
+        isValidId(clanId) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().memberUids.size() == 1 &&
+        incoming().memberUids[0] == request.auth.uid &&
+        incoming().keys().hasAll(['ownerId', 'name', 'inviteCode', 'memberUids', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['ownerId', 'name', 'origin', 'motto', 'inviteCode', 'memberUids', 'createdAt', 'updatedAt']) &&
+        isValidClan(incoming());
+
+      allow update: if isSignedIn() &&
+        isValidId(clanId) &&
+        isValidClan(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().inviteCode == existing().inviteCode && (
+          // Action 1: Owner edits clan metadata
+          (existing().ownerId == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['name', 'origin', 'motto', 'updatedAt'])) ||
+          // Action 2: New member joins atomically with matching inviteCode in member doc
+          (!(request.auth.uid in existing().memberUids) &&
+            request.auth.uid in incoming().memberUids &&
+            incoming().memberUids.size() == existing().memberUids.size() + 1 &&
+            incoming().memberUids.hasAll(existing().memberUids) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'updatedAt']) &&
+            getAfter(/databases/$(database)/documents/clans/$(clanId)/members/$(request.auth.uid)).data.inviteCode == existing().inviteCode) ||
+          // Action 3: Non-owner leaves clan
+          (existing().ownerId != request.auth.uid &&
+            request.auth.uid in existing().memberUids &&
+            !(request.auth.uid in incoming().memberUids) &&
+            incoming().memberUids.size() == existing().memberUids.size() - 1 &&
+            existing().memberUids.hasAll(incoming().memberUids) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'updatedAt']))
+        );
+
+      allow delete: if isSignedIn() && isValidId(clanId) && existing().ownerId == request.auth.uid;
+
+      match /members/{memberUid} {
+        allow get: if isValidId(clanId) && isValidId(memberUid) && isClanMember(clanId);
+        allow list: if isValidId(clanId) && isClanMember(clanId);
+
+        allow create: if isSignedIn() &&
+          isValidId(clanId) &&
+          isValidId(memberUid) &&
+          memberUid == request.auth.uid &&
+          incoming().userId == request.auth.uid &&
+          incoming().clanId == clanId &&
+          incoming().keys().hasAll(['userId', 'clanId', 'displayName', 'role', 'inviteCode', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'clanId', 'displayName', 'role', 'phone', 'relationNote', 'inviteCode', 'createdAt', 'updatedAt']) &&
+          isValidClanMember(incoming()) && (
+            (incoming().role == 'OWNER' &&
+              getAfter(/databases/$(database)/documents/clans/$(clanId)).data.ownerId == request.auth.uid &&
+              getAfter(/databases/$(database)/documents/clans/$(clanId)).data.inviteCode == incoming().inviteCode) ||
+            (incoming().role == 'MEMBER' &&
+              exists(/databases/$(database)/documents/clans/$(clanId)) &&
+              get(/databases/$(database)/documents/clans/$(clanId)).data.inviteCode == incoming().inviteCode)
+          );
+
+        allow update: if isSignedIn() &&
+          isValidId(clanId) &&
+          isValidId(memberUid) &&
+          isValidClanMember(incoming()) &&
+          memberUid == request.auth.uid &&
+          isClanMember(clanId) &&
+          incoming().userId == existing().userId &&
+          incoming().clanId == existing().clanId &&
+          incoming().role == existing().role &&
+          incoming().inviteCode == existing().inviteCode &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'phone', 'relationNote', 'updatedAt']);
+
+        allow delete: if isValidId(clanId) &&
+          isValidId(memberUid) &&
+          isClanMember(clanId) &&
+          ((memberUid == request.auth.uid && existing().role != 'OWNER') || isClanOwner(clanId));
+      }
+
+      match /people/{personId} {
+        allow get: if isValidId(clanId) && isValidId(personId) && isClanMember(clanId);
+        allow list: if isValidId(clanId) && isClanMember(clanId);
+
+        allow create: if isSignedIn() &&
+          isValidId(clanId) &&
+          isValidId(personId) &&
+          incoming().clanId == clanId &&
+          incoming().createdByUid == request.auth.uid &&
+          incoming().keys().hasAll(['clanId', 'fullName', 'generation', 'gender', 'lifeStatus', 'createdByUid', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['clanId', 'fullName', 'roleLabel', 'generation', 'gender', 'lifeStatus', 'fatherId', 'motherId', 'spouseId', 'birthYear', 'birthDateText', 'deathYear', 'deathDateSolar', 'deathLunarDay', 'deathLunarMonth', 'hometown', 'branch', 'phone', 'bio', 'reminderEnabled', 'createdByUid', 'createdAt', 'updatedAt']) &&
+          isValidPerson(incoming()) &&
+          isClanMember(clanId);
+
+        allow update: if isSignedIn() &&
+          isValidId(clanId) &&
+          isValidId(personId) &&
+          isValidPerson(incoming()) &&
+          isClanMember(clanId) &&
+          incoming().clanId == existing().clanId &&
+          incoming().createdByUid == existing().createdByUid &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'roleLabel', 'generation', 'gender', 'lifeStatus', 'fatherId', 'motherId', 'spouseId', 'birthYear', 'birthDateText', 'deathYear', 'deathDateSolar', 'deathLunarDay', 'deathLunarMonth', 'hometown', 'branch', 'phone', 'bio', 'reminderEnabled', 'updatedAt']);
+
+        allow delete: if isValidId(clanId) && isValidId(personId) && isClanMember(clanId);
+      }
+
+      match /posts/{postId} {
+        allow get: if isValidId(clanId) && isValidId(postId) && isClanMember(clanId);
+        allow list: if isValidId(clanId) && isClanMember(clanId);
+
+        allow create: if isSignedIn() &&
+          isValidId(clanId) &&
+          isValidId(postId) &&
+          incoming().clanId == clanId &&
+          incoming().authorId == request.auth.uid &&
+          incoming().likedByUids.size() == 0 &&
+          incoming().keys().hasAll(['clanId', 'authorId', 'authorName', 'category', 'content', 'likedByUids', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['clanId', 'authorId', 'authorName', 'category', 'title', 'content', 'eventDateText', 'likedByUids', 'createdAt', 'updatedAt']) &&
+          isValidPost(incoming()) &&
+          isClanMember(clanId);
+
+        allow update: if isSignedIn() &&
+          isValidId(clanId) &&
+          isValidId(postId) &&
+          isValidPost(incoming()) &&
+          isClanMember(clanId) &&
+          incoming().clanId == existing().clanId &&
+          incoming().authorId == existing().authorId &&
+          incoming().createdAt == existing().createdAt && (
+            (existing().authorId == request.auth.uid &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['title', 'content', 'category', 'eventDateText', 'updatedAt'])) ||
+            (incoming().diff(existing()).affectedKeys().hasOnly(['likedByUids', 'updatedAt']) && (
+              (!(request.auth.uid in existing().likedByUids) &&
+                request.auth.uid in incoming().likedByUids &&
+                incoming().likedByUids.size() == existing().likedByUids.size() + 1 &&
+                incoming().likedByUids.hasAll(existing().likedByUids)) ||
+              (request.auth.uid in existing().likedByUids &&
+                !(request.auth.uid in incoming().likedByUids) &&
+                incoming().likedByUids.size() == existing().likedByUids.size() - 1 &&
+                existing().likedByUids.hasAll(incoming().likedByUids))
+            ))
+          );
+
+        allow delete: if isValidId(clanId) &&
+          isValidId(postId) &&
+          isClanMember(clanId) &&
+          (existing().authorId == request.auth.uid || isClanOwner(clanId));
+      }
+    }
+  }
+}

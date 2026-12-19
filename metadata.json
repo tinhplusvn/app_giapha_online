@@ -1,0 +1,6 @@
+{
+  "name": "Gia Phả",
+  "description": "Ứng dụng gia phả online lưu trữ cây gia phả, kết nối thành viên và nhắc lịch ngày giỗ.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
